@@ -1,5 +1,13 @@
-# backend-project
+## Setup
 
-Flask backend project skeleton with app factory and environment-based config.
+### Setup and installation
 
-## Project structure
+```bash
+# Create and activate a virtual environment
+python3 -m venv venv
+source venv/bin/activate
+
+# Install dependencies
+pip install -r requirements.txt
+
+## Environment variables
