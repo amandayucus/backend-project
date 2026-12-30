@@ -19,7 +19,8 @@ def create_app(config_name='development'):
 
     db.init_app(app)
     migrate.init_app(app, db)
-
+    from . import models
+    
     from .main import main as main_blueprint
     from .health import health_bp
 
