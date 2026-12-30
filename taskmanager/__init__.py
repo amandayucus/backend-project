@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, app
 
 from config import DevelopmentConfig, ProductionConfig, TestingConfig
 from .extensions import db, migrate
@@ -20,6 +20,8 @@ def create_app(config_name='development'):
     db.init_app(app)
     migrate.init_app(app, db)
     from . import models
+    from .auth import auth_bp
+    app.register_blueprint(auth_bp)
     
     from .main import main as main_blueprint
     from .health import health_bp
