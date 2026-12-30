@@ -1,7 +1,8 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, jsonify, request
-from werkzeug.security import generate_password_hash
+import jwt
+from flask import Blueprint, current_app, jsonify, request
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from .extensions import db
 from .models import User
@@ -48,3 +49,33 @@ def register():
         "created_at": user.created_at.strftime("%Y-%m-%dT%H:%M:%SZ")
         if user.created_at else None
     }), 201
+
+@auth_bp.post("/login")
+def login():
+    data = request.get_json(silent=True) or {}
+
+    email = (data.get("email") or "").strip()
+    password = data.get("password") or ""
+
+    if not email or not password:
+        return jsonify({"error": "email and password are required"}), 400
+
+    user = User.query.filter_by(email=email).first()
+
+    if not user or not check_password_hash(user.password_hash, password):
+        return jsonify({"error": "invalid credentials"}), 401
+
+    # --- this part must be indented INSIDE login, after the 401 check ---
+    payload = {
+        "sub": str(user.id),
+        "role": getattr(user, "role", "user"),
+        "exp": datetime.now(timezone.utc) + current_app.config["JWT_ACCESS_TOKEN_EXPIRES"],
+    }
+
+    token = jwt.encode(
+        payload,
+        current_app.config["JWT_SECRET_KEY"],
+        algorithm="HS256",
+    )
+
+    return jsonify({"access_token": token}), 200
