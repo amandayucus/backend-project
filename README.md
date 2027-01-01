@@ -18,6 +18,7 @@ Copy the example file and fill in your own values:
 Then edit `.env` and replace the placeholders:
 
 - `JWT_SECRET_KEY`: a long random secret used to sign tokens
+- `SECRET_KEY`: a separate long random secret for Flask itself
 - `POSTGRES_PASSWORD`: password for the Postgres user
 - `POSTGRES_USER` and `POSTGRES_DB`: default to `taskmanager`
 - `PORT`: port the app listens on inside the container (default `8000`)
