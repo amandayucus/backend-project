@@ -1,11 +1,11 @@
 from datetime import datetime, timedelta, timezone
-
 import jwt
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, request, g
 from werkzeug.security import check_password_hash, generate_password_hash
-
-from .extensions import db
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from .models import User
+from .extensions import db
+from .auth_utils import require_auth
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
@@ -65,7 +65,6 @@ def login():
     if not user or not check_password_hash(user.password_hash, password):
         return jsonify({"error": "invalid credentials"}), 401
 
-    # --- this part must be indented INSIDE login, after the 401 check ---
     payload = {
         "sub": str(user.id),
         "role": getattr(user, "role", "user"),
@@ -79,3 +78,62 @@ def login():
     )
 
     return jsonify({"access_token": token}), 200
+
+@auth_bp.get("/protected-test")
+@require_auth
+def protected_test():
+    user = User.query.get(g.current_user_id)
+    if not user or user.role != "admin":
+        return jsonify({"error": "admin only"}), 403
+
+    return jsonify({
+        "message": "you reached a protected route",
+        "user_id": g.current_user_id,
+    }), 200
+
+@auth_bp.route("/me", methods=["GET"])
+@jwt_required()
+def me():
+    user_id = get_jwt_identity()
+    user = User.query.get(user_id)
+
+    if not user:
+        return jsonify({"error": "user not found"}), 404
+
+    return jsonify({
+        "id": user.id,
+        "email": user.email,
+        "role": getattr(user, "role", "user")
+    }), 200
+
+@auth_bp.route("/me", methods=["PATCH"])
+@jwt_required()
+def update_me():
+    user_id = get_jwt_identity()
+    user = User.query.get(user_id)
+
+    if not user:
+        return jsonify({"error": "user not found"}), 404
+
+    data = request.get_json(silent=True) or {}
+
+    # Only allow email — ignore role, password_hash, id, everything else
+    new_email = (data.get("email") or "").strip()
+
+    if new_email:
+        if new_email != user.email:
+            # Don't let them take someone else's email
+            existing = User.query.filter_by(email=new_email).first()
+            if existing:
+                return jsonify({
+                    "code": "email_already_registered",
+                    "message": "Email is already in use"
+                }), 409
+            user.email = new_email
+            db.session.commit()
+
+    return jsonify({
+        "id": user.id,
+        "email": user.email,
+        "role": getattr(user, "role", "user")
+    }), 200
