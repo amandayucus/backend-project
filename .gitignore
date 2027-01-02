@@ -4,3 +4,13 @@ __pycache__/
 *.db
 .venv/
 venv/
+# Local one-off helper/verification scripts
+check_roles.py
+create_booking.py
+get_token.py
+list_bookings.py
+list_routes.py
+make_admin.py
+test_protected.py
+test_protected_noauth.py
+test_roles.py
